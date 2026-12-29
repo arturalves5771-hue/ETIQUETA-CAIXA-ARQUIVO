@@ -133,7 +133,7 @@
     /* Destaque principal: NOME DO SETOR */
     .sector-name {
       flex: 1;
-      min-height: 1.65cm;
+      min-height: 1.32cm; /* Redução de 20% na altura mínima do campo */
       display: flex;
       align-items: center;
       justify-content: center;
@@ -1043,39 +1043,43 @@
       // Aguarda o navegador aplicar o tamanho real antes da captura.
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-      const opt = {
-        // A4 paisagem: 297 x 210 mm.
-        // Etiquetas: 276 x 190 mm. Sobram 10,5 mm de cada lado
-        // e 10 mm em cima/embaixo, ocupando a folha inteira.
-        margin: [10, 10.5, 10, 10.5],
-        filename: 'Etiquetas_Arquivo_Arlinda_Marques_A4_Horizontal.pdf',
-        image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: {
-          scale: 2,
-          useCORS: true,
-          backgroundColor: '#ffffff',
-          width: container.scrollWidth,
-          height: container.scrollHeight,
-          windowWidth: container.scrollWidth,
-          windowHeight: container.scrollHeight,
-          scrollX: 0,
-          scrollY: 0
-        },
-        jsPDF: {
-          unit: 'mm',
-          format: 'a4',
-          orientation: 'landscape',
-          compress: true
-        },
-        pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
-      };
-
       try {
+        // Aguarda também as fontes para evitar capturas com texto refluído.
+        if (document.fonts && document.fonts.ready) {
+          await document.fonts.ready;
+        }
+
+        // Captura somente o conjunto das etiquetas, sem impor dimensões
+        // calculadas em pixels que podem provocar cortes ou páginas extras.
+        const opt = {
+          // Área útil A4 paisagem: 276 x 190 mm, centralizada na folha.
+          margin: [10, 10.5, 10, 10.5],
+          filename: 'Etiquetas_Arquivo_Arlinda_Marques_A4_Horizontal.pdf',
+          image: { type: 'png' },
+          html2canvas: {
+            scale: 2,
+            useCORS: true,
+            backgroundColor: '#ffffff',
+            scrollX: 0,
+            scrollY: 0,
+            logging: false
+          },
+          jsPDF: {
+            unit: 'mm',
+            format: 'a4',
+            orientation: 'landscape',
+            compress: true
+          },
+          // Evita o modo "avoid-all", que pode deslocar o conteúdo inteiro
+          // ou criar páginas adicionais ao tentar manter cada bloco unido.
+          pagebreak: { mode: ['css'] }
+        };
+
         await html2pdf().set(opt).from(container).save();
         showToast('PDF criado em uma folha A4 horizontal!');
       } catch (err) {
         console.error('Erro ao gerar PDF:', err);
-        showToast('Erro ao gerar o PDF.');
+        showToast('Erro ao gerar o PDF. Tente novamente.');
       } finally {
         document.body.classList.remove('exporting-pdf');
         fitLabels();
