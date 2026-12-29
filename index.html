@@ -13,12 +13,6 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
 
-  <!-- html2pdf.js para exportação direta em PDF com fidelidade de medidas -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-  <!-- jsPDF separado: usado diretamente na exportação de uma única página -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <!-- html2canvas explícito: dependência direta da captura das etiquetas -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
   <style>
     /* ==========================================================================
@@ -340,6 +334,40 @@
       display: flex;
     }
 
+    /* Barra superior: hierarquia visual, contraste e adaptação a telas estreitas. */
+    .topbar-brand { min-width: 0; }
+    .topbar-brand h1 { overflow-wrap: anywhere; }
+    .toolbar-actions { justify-content: flex-end; }
+    .toolbar-button { min-height: 42px; white-space: nowrap; }
+    .toolbar-button:focus-visible {
+      outline: 3px solid #fef08a;
+      outline-offset: 3px;
+    }
+
+    @media (max-width: 640px) {
+      .topbar-inner { padding: 0.75rem; gap: 0.75rem; }
+      .topbar-brand { align-items: flex-start; }
+      .topbar-brand h1 { font-size: 0.875rem; line-height: 1.25rem; }
+      .topbar-brand p { line-height: 1.25rem; }
+      .toolbar-actions {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        width: 100%;
+        gap: 0.45rem;
+      }
+      .toolbar-button {
+        width: 100%;
+        min-width: 0;
+        min-height: 44px;
+        padding: 0.55rem 0.35rem;
+        font-size: 0.75rem;
+        gap: 0.35rem;
+      }
+      .toolbar-button svg { width: 1rem; height: 1rem; flex: 0 0 auto; }
+      header .max-w-7xl:last-child { align-items: flex-start; }
+      #saveStatus { overflow-wrap: anywhere; }
+    }
+
     /* ==========================================================================
        RESPONSIVIDADE PARA TELAS MENORES
        ========================================================================== */
@@ -468,33 +496,33 @@
   <!-- ========================================================================
        BARRA DE FERRAMENTAS SUPERIOR (OCULTA NA IMPRESSÃO)
        ======================================================================== -->
-  <header class="no-print sticky top-0 z-50 bg-[#064e3b] text-white shadow-lg border-b border-emerald-800">
-    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+  <header class="no-print sticky top-0 z-50 bg-[#043b2e] text-white shadow-lg border-b-2 border-emerald-400">
+    <div class="topbar-inner max-w-7xl mx-auto px-4 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
 
       <!-- Identidade da Ferramenta -->
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center shrink-0">
+      <div class="topbar-brand flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-emerald-400/15 border border-emerald-300/60 flex items-center justify-center shrink-0">
           <svg class="w-6 h-6 text-emerald-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
           </svg>
         </div>
         <div>
-          <h1 class="text-sm sm:text-base font-bold tracking-tight leading-tight">
+          <h1 class="text-sm sm:text-base font-bold tracking-tight leading-tight text-white">
             Etiqueta de Arquivo — Arlinda Marques
           </h1>
-          <p class="text-[11px] sm:text-xs text-emerald-200/90">
+          <p class="text-[11px] sm:text-xs text-emerald-100">
             Medida oficial: <strong>13,5 cm × 19 cm</strong> · Modelo 2026
           </p>
         </div>
       </div>
 
       <!-- Controles e Ações -->
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="toolbar-actions flex flex-wrap items-center gap-2">
 
         <!-- Salvar no Navegador -->
         <button
           onclick="saveToLocalStorage(true)"
-          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] transition-all shadow-sm border border-emerald-400/30"
+          class="toolbar-button inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-white text-[#064e3b] hover:bg-emerald-50 active:scale-[0.98] transition-all shadow-sm border border-white"
           title="Salvar alterações no navegador"
         >
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -503,22 +531,10 @@
           Salvar
         </button>
 
-        <!-- Criar PDF -->
-        <button
-          onclick="exportToPDF()"
-          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-white text-[#064e3b] hover:bg-emerald-50 active:scale-[0.98] transition-all shadow-sm"
-          title="Baixar arquivo PDF em tamanho real"
-        >
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-          </svg>
-          Criar PDF
-        </button>
-
         <!-- Imprimir -->
         <button
           onclick="printLabels()"
-          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-400 text-[#064e3b] hover:bg-emerald-300 active:scale-[0.98] transition-all shadow-sm"
+          class="toolbar-button inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#a7f3d0] text-[#043b2e] hover:bg-white active:scale-[0.98] transition-all shadow-sm border border-[#a7f3d0]"
           title="Imprimir com medidas exatas (13,5cm x 19cm)"
         >
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -530,7 +546,7 @@
         <!-- Limpar / Novo -->
         <button
           onclick="openResetModal()"
-          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-red-600/90 hover:bg-red-500 text-white active:scale-[0.98] transition-all shadow-sm"
+          class="toolbar-button inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-[#b91c1c] hover:bg-[#991b1b] text-white active:scale-[0.98] transition-all shadow-sm border border-red-300"
           title="Restaurar campos padrão"
         >
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -542,15 +558,15 @@
     </div>
 
     <!-- Barra de dica rápida -->
-    <div class="bg-emerald-900/60 border-t border-emerald-800/70">
-      <div class="max-w-7xl mx-auto px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-emerald-100">
+    <div class="bg-[#022c22] border-t border-emerald-300/40">
+      <div class="max-w-7xl mx-auto px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-white">
         <span class="flex items-center gap-1.5">
           <svg class="w-3.5 h-3.5 text-emerald-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
           </svg>
           <strong>Dica:</strong> Clique no campo e comece a digitar para substituir o texto padrão. Se sair sem digitar, o texto original permanece.
         </span>
-        <span id="saveStatus" class="text-emerald-200 font-medium"></span>
+        <span id="saveStatus" class="text-white font-semibold"></span>
       </div>
     </div>
   </header>
@@ -1035,99 +1051,6 @@
      * diretamente em uma página A4. Não usa o paginador do html2pdf,
      * que estava criando uma segunda página em branco.
      */
-    async function exportToPDF() {
-      saveToLocalStorage(false);
-
-      const container = document.getElementById('labelsContainer');
-      if (!container) {
-        showToast('Não foi possível localizar as etiquetas.');
-        return;
-      }
-
-      const previousScrollX = window.scrollX;
-      const previousScrollY = window.scrollY;
-      const button = document.querySelector('button[onclick="exportToPDF()"]');
-
-      document.body.classList.add('exporting-pdf');
-      if (button) {
-        button.disabled = true;
-        button.dataset.originalText = button.innerHTML;
-        button.innerHTML = 'Preparando PDF...';
-        button.classList.add('opacity-70', 'cursor-wait');
-      }
-      showToast('Preparando as duas etiquetas em uma página A4...');
-
-      try {
-        // Verifica explicitamente as bibliotecas antes de iniciar a captura.
-        const capture = window.html2canvas;
-        const JsPDF = window.jspdf && window.jspdf.jsPDF;
-        if (typeof capture !== 'function') {
-          throw new Error('A biblioteca de captura html2canvas não foi carregada.');
-        }
-        if (typeof JsPDF !== 'function') {
-          throw new Error('A biblioteca jsPDF não foi carregada.');
-        }
-
-        if (document.fonts && document.fonts.ready) {
-          await document.fonts.ready;
-        }
-        await new Promise(resolve =>
-          requestAnimationFrame(() => requestAnimationFrame(resolve))
-        );
-
-        const canvas = await capture(container, {
-          scale: 2,
-          backgroundColor: '#ffffff',
-          useCORS: true,
-          allowTaint: false,
-          logging: false,
-          scrollX: 0,
-          scrollY: 0
-        });
-
-        if (!canvas.width || !canvas.height) {
-          throw new Error('A captura das etiquetas ficou vazia.');
-        }
-
-        const pdf = new JsPDF({
-          orientation: 'landscape',
-          unit: 'mm',
-          format: 'a4',
-          compress: true
-        });
-
-        // Ajuste proporcional dentro da área útil, sem deformar nem criar
-        // uma segunda página. Centraliza o conjunto na folha A4.
-        const pageWidth = 297;
-        const pageHeight = 210;
-        const margin = 10;
-        const maxWidth = pageWidth - margin * 2;
-        const maxHeight = pageHeight - margin * 2;
-        const ratio = Math.min(maxWidth / canvas.width, maxHeight / canvas.height);
-        const width = canvas.width * ratio;
-        const height = canvas.height * ratio;
-        const x = (pageWidth - width) / 2;
-        const y = (pageHeight - height) / 2;
-
-        pdf.addImage(canvas.toDataURL('image/png'), 'PNG', x, y, width, height, undefined, 'FAST');
-        pdf.save('Etiquetas_Arquivo_Arlinda_Marques_A4_Horizontal.pdf');
-        showToast('PDF criado com sucesso em uma única página!');
-      } catch (err) {
-        console.error('Erro ao gerar PDF:', err);
-        showToast(err && err.message
-          ? 'Falha no PDF: ' + err.message
-          : 'Não foi possível criar o PDF. Verifique sua conexão e tente novamente.');
-      } finally {
-        document.body.classList.remove('exporting-pdf');
-        if (button) {
-          button.disabled = false;
-          if (button.dataset.originalText) button.innerHTML = button.dataset.originalText;
-          button.classList.remove('opacity-70', 'cursor-wait');
-        }
-        fitLabels();
-        window.scrollTo(previousScrollX, previousScrollY);
-      }
-    }
 
     /**
      * Modal de Limpar / Novo
