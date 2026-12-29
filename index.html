@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Etiqueta de Arquivo — Complexo de Pediatria Arlinda Marques</title>
+
+  <!-- Tailwind CSS para interface moderna e responsiva -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Fonte Inter (Google Fonts) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- html2pdf.js para exportação direta em PDF com fidelidade de medidas -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+  <style>
+    /* ==========================================================================
+       VARIÁVEIS E ESTILOS GERAIS
+       ========================================================================== */
+    :root {
+      --inst-dark: #064e3b;     /* Verde institucional escuro */
+      --inst-primary: #047857;  /* Verde institucional médio */
+      --inst-accent: #10b981;   /* Verde destaque */
+      --bg-canvas: #eef2f1;     /* Fundo suave para destacar o papel */
+      --border-ink: #0f172a;    /* Cor principal da moldura na etiqueta */
+      --escala-etiquetas: 1;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-canvas);
+      color: #0f172a;
+      margin: 0;
+      padding: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ==========================================================================
+       ÁREA DE VISUALIZAÇÃO DAS ETIQUETAS (TELA)
+       ========================================================================== */
+    .workspace {
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 2.2rem .5rem 2.5rem;
+      overflow: hidden;
+    }
+
+    /* Sempre duas etiquetas lado a lado, inclusive no celular.
+       Em telas estreitas o conjunto inteiro é reduzido proporcionalmente. */
+    .labels-container {
+      width: 27.6cm;
+      display: grid;
+      grid-template-columns: 13.5cm 13.5cm;
+      justify-content: center;
+      align-items: start;
+      gap: 0.6cm;
+      flex: 0 0 auto;
+      transform: scale(var(--escala-etiquetas));
+      transform-origin: top center;
+    }
+
+    /* ==========================================================================
+       DIMENSÕES EXATAS DA ETIQUETA: 13.5cm x 19cm
+       ========================================================================== */
+    .label-card {
+      width: 13.5cm;
+      height: 19cm;
+      background-color: #ffffff;
+      box-shadow: 0 18px 38px -12px rgba(6, 78, 59, 0.18), 0 4px 12px rgba(0, 0, 0, 0.06);
+      padding: 0.35cm;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      position: relative;
+      /*
+        Contorno duplo para recorte.
+        Antes, border:4px double deixava cerca de 1,35px livres entre
+        as linhas. Agora são 2,7px livres: o dobro da distância.
+      */
+      border: 1.5px solid var(--border-ink);
+    }
+
+    .label-card::before {
+      content: "";
+      position: absolute;
+      inset: 4.2px;
+      border: 1.5px solid var(--border-ink);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    /* Moldura interna dividida (cabeçalho e corpo) */
+    .label-header-box {
+      border: 2.5px solid var(--border-ink);
+      padding: 0.18cm 0.3cm 0.4cm;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      min-height: 4.4cm;
+      margin-bottom: 0.25cm;
+    }
+
+    .label-body-box {
+      border: 2.5px solid var(--border-ink);
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    /* Título superior institucional */
+    .inst-title {
+      font-size: 14pt;
+      font-weight: 800;
+      letter-spacing: 0.015em;
+      text-transform: uppercase;
+      color: var(--inst-dark);
+      line-height: 1.18;
+      margin-top: -0.04cm;
+      margin-bottom: 0.18cm;
+    }
+
+    /* Destaque principal: NOME DO SETOR */
+    .sector-name {
+      flex: 1;
+      min-height: 1.65cm;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24pt;
+      font-weight: 900;
+      text-transform: uppercase;
+      color: #000000;
+      line-height: 1.08;
+      letter-spacing: 0.01em;
+      word-break: break-word;
+      text-align: center;
+    }
+
+    /* Linhas do corpo (CONTEÚDO, Nº DA CAIXA, MÊS/ANO) */
+    .content-rows {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+
+    .label-row {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      border-bottom: 1.25px solid #cbd5e1;
+      padding: 0.2cm 0.4cm;
+      position: relative;
+    }
+
+    .label-row.content-line {
+      font-size: 14pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #0f172a;
+      line-height: 1.2;
+    }
+
+    .label-row.box-number-row {
+      border-top: 2px solid var(--border-ink);
+      border-bottom: 2px solid var(--border-ink);
+      background-color: #f8fafc;
+      flex: 1.15;
+    }
+
+    .label-row.box-number-row .editable-field {
+      font-size: 17pt;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      color: #000000;
+    }
+
+    .label-row.date-row {
+      border-bottom: 2px solid var(--border-ink);
+      flex: 1.05;
+    }
+
+    .label-row.date-row .editable-field {
+      font-size: 14.5pt;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: #0f172a;
+    }
+
+    /* ==========================================================================
+       SEÇÃO DE TEMPORALIDADE / DESCARTE (RODAPÉ INTERNO)
+       ========================================================================== */
+    .disposal-box {
+      padding: 0.35cm 0.45cm 0.4cm;
+      background-color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      gap: 0.22cm;
+    }
+
+    .disposal-title {
+      font-size: 7.5pt;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--inst-dark);
+      text-align: center;
+      margin-bottom: 0.05cm;
+    }
+
+    .disposal-option {
+      display: flex;
+      align-items: center;
+      gap: 0.22cm;
+      font-size: 10.5pt;
+      font-weight: 700;
+      color: #0f172a;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    /* Checkbox customizado nítido para tela e impressão */
+    .custom-checkbox {
+      width: 0.5cm;
+      height: 0.5cm;
+      border: 2px solid #000000;
+      border-radius: 3px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      background-color: #ffffff;
+      transition: background-color 0.15s ease;
+    }
+
+    .disposal-option[data-checked="true"] .custom-checkbox {
+      background-color: var(--inst-dark);
+      border-color: var(--inst-dark);
+    }
+
+    .custom-checkbox svg {
+      width: 0.36cm;
+      height: 0.36cm;
+      display: none;
+      stroke: #ffffff;
+      stroke-width: 3.5;
+    }
+
+    .disposal-option[data-checked="true"] .custom-checkbox svg {
+      display: block;
+    }
+
+    /* Campo de data da eliminação */
+    .disposal-date-input {
+      font-family: inherit;
+      font-size: 10.5pt;
+      font-weight: 700;
+      color: #0f172a;
+      border: none;
+      border-bottom: 1.5px solid #0f172a;
+      background: transparent;
+      width: 3.4cm;
+      text-align: center;
+      padding: 0 2px;
+      outline: none;
+    }
+
+    .disposal-date-input:focus {
+      background-color: #ecfdf5;
+      border-bottom-color: var(--inst-primary);
+    }
+
+    /* ==========================================================================
+       CAMPOS EDITÁVEIS NA TELA
+       ========================================================================== */
+    .editable-field {
+      width: 100%;
+      outline: none;
+      border-radius: 4px;
+      padding: 2px 6px;
+      transition: background-color 0.15s ease, box-shadow 0.15s ease;
+      cursor: text;
+      word-break: break-word;
+    }
+
+    .editable-field:hover {
+      background-color: rgba(16, 185, 129, 0.08);
+    }
+
+    .editable-field:focus {
+      background-color: #ecfdf5;
+      box-shadow: 0 0 0 2px rgba(4, 120, 87, 0.35);
+    }
+
+    /* Indicador sutil de etiqueta 1 / 2 apenas na tela */
+    .label-badge {
+      position: absolute;
+      top: -26px;
+      left: 0;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--inst-dark);
+      background: #d1fae5;
+      padding: 2px 10px;
+      border-radius: 999px;
+      letter-spacing: 0.03em;
+    }
+
+    /* ==========================================================================
+       MODAL CUSTOMIZADO (SEM alert/confirm)
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 1rem;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    /* ==========================================================================
+       RESPONSIVIDADE PARA TELAS MENORES
+       ========================================================================== */
+    @media (max-width: 600px) {
+      .workspace {
+        padding-top: 2rem;
+      }
+    }
+
+    /* Durante a geração do PDF, usa o tamanho real, sem escala da tela. */
+    body.exporting-pdf .workspace {
+      height: auto !important;
+      padding: 0 !important;
+      overflow: visible !important;
+      background: #ffffff !important;
+    }
+    body.exporting-pdf .labels-container {
+      transform: none !important;
+    }
+    body.exporting-pdf .label-card {
+      box-shadow: none !important;
+    }
+    body.exporting-pdf .label-badge {
+      display: none !important;
+    }
+
+    /* ==========================================================================
+       CONFIGURAÇÃO RIGOROSA DE IMPRESSÃO (@media print)
+       Mantém EXATAMENTE 13.5cm x 19cm sem distorções e sem cortes
+       ========================================================================== */
+    @media print {
+      @page {
+        size: A4 landscape;
+        margin: 0;
+      }
+
+      html,
+      body {
+        width: 29.7cm !important;
+        height: 21cm !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+        background: #ffffff !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      body > *:not(.workspace) {
+        display: none !important;
+      }
+
+      .no-print,
+      .label-badge,
+      .modal-backdrop,
+      #toast {
+        display: none !important;
+      }
+
+      .workspace {
+        width: 29.7cm !important;
+        height: 21cm !important;
+        min-height: 0 !important;
+        max-height: 21cm !important;
+        margin: 0 !important;
+        padding: 1cm 1.05cm !important;
+        overflow: hidden !important;
+        display: block !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+        page-break-after: avoid !important;
+        break-after: avoid !important;
+      }
+
+      .labels-container {
+        width: 27.6cm !important;
+        height: 19cm !important;
+        max-height: 19cm !important;
+        display: grid !important;
+        grid-template-columns: 13.5cm 13.5cm !important;
+        justify-content: center !important;
+        align-items: start !important;
+        gap: 0.6cm !important;
+        margin: 0 !important;
+        transform: none !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+        page-break-after: avoid !important;
+        break-after: avoid !important;
+      }
+
+      .label-card {
+        width: 13.5cm !important;
+        height: 19cm !important;
+        transform: none !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        border: 1.5px solid #000000 !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+        page-break-after: avoid !important;
+        break-after: avoid !important;
+      }
+
+      .label-header-box,
+      .label-body-box {
+        border-color: #000000 !important;
+      }
+
+      .editable-field:hover,
+      .editable-field:focus,
+      .disposal-date-input:focus {
+        background: transparent !important;
+        box-shadow: none !important;
+      }
+
+      .disposal-option[data-checked="true"] .custom-checkbox {
+        background-color: #000000 !important;
+        border-color: #000000 !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ========================================================================
+       BARRA DE FERRAMENTAS SUPERIOR (OCULTA NA IMPRESSÃO)
+       ======================================================================== -->
+  <header class="no-print sticky top-0 z-50 bg-[#064e3b] text-white shadow-lg border-b border-emerald-800">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+
+      <!-- Identidade da Ferramenta -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6 text-emerald-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold tracking-tight leading-tight">
+            Etiqueta de Arquivo — Arlinda Marques
+          </h1>
+          <p class="text-[11px] sm:text-xs text-emerald-200/90">
+            Medida oficial: <strong>13,5 cm × 19 cm</strong> · Modelo 2026
+          </p>
+        </div>
+      </div>
+
+      <!-- Controles e Ações -->
+      <div class="flex flex-wrap items-center gap-2">
+
+        <!-- Salvar no Navegador -->
+        <button
+          onclick="saveToLocalStorage(true)"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] transition-all shadow-sm border border-emerald-400/30"
+          title="Salvar alterações no navegador"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/>
+          </svg>
+          Salvar
+        </button>
+
+        <!-- Criar PDF -->
+        <button
+          onclick="exportToPDF()"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-white text-[#064e3b] hover:bg-emerald-50 active:scale-[0.98] transition-all shadow-sm"
+          title="Baixar arquivo PDF em tamanho real"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+          </svg>
+          Criar PDF
+        </button>
+
+        <!-- Imprimir -->
+        <button
+          onclick="printLabels()"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-400 text-[#064e3b] hover:bg-emerald-300 active:scale-[0.98] transition-all shadow-sm"
+          title="Imprimir com medidas exatas (13,5cm x 19cm)"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
+          </svg>
+          Imprimir
+        </button>
+
+        <!-- Limpar / Novo -->
+        <button
+          onclick="openResetModal()"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-red-600/90 hover:bg-red-500 text-white active:scale-[0.98] transition-all shadow-sm"
+          title="Restaurar campos padrão"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+          </svg>
+          Limpar
+        </button>
+      </div>
+    </div>
+
+    <!-- Barra de dica rápida -->
+    <div class="bg-emerald-900/60 border-t border-emerald-800/70">
+      <div class="max-w-7xl mx-auto px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-emerald-100">
+        <span class="flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 text-emerald-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+          <strong>Dica:</strong> Clique no campo e comece a digitar para substituir o texto padrão. Se sair sem digitar, o texto original permanece.
+        </span>
+        <span id="saveStatus" class="text-emerald-200 font-medium"></span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       ÁREA PRINCIPAL: VISUALIZAÇÃO DAS ETIQUETAS (13,5cm × 19cm)
+       ======================================================================== -->
+  <main class="workspace">
+    <div id="labelsContainer" class="labels-container" aria-label="Duas etiquetas lado a lado">
+
+      <!-- ==================== ETIQUETA 1 ==================== -->
+      <article class="label-card" data-label-index="0">
+        <span class="label-badge no-print">Etiqueta 1 · 13,5 × 19 cm</span>
+
+        <!-- Cabeçalho da Etiqueta -->
+        <div class="label-header-box">
+          <div class="inst-title editable-field" contenteditable="true" spellcheck="false" data-field="instTitle">
+            COMPLEXO PEDIÁTRICO ARLINDA MARQUES
+          </div>
+          <div class="sector-name editable-field" contenteditable="true" spellcheck="false" data-field="sector">
+            NOME DO SETOR
+          </div>
+        </div>
+
+        <!-- Corpo da Etiqueta -->
+        <div class="label-body-box">
+          <div class="content-rows">
+            <div class="label-row content-line">
+              <div class="editable-field" contenteditable="true" spellcheck="false" data-field="content1">CONTEÚDO</div>
+            </div>
+            <div class="label-row content-line">
+              <div class="editable-field" contenteditable="true" spellcheck="false" data-field="content2">CONTEÚDO</div>
+            </div>
+            <div class="label-row content-line">
+              <div class="editable-field" contenteditable="true" spellcheck="false" data-field="content3">CONTEÚDO</div>
+            </div>
+            <div class="label-row content-line">
+              <div class="editable-field" contenteditable="true" spellcheck="false" data-field="content4">CONTEÚDO</div>
+            </div>
+            <div class="label-row box-number-row">
+              <div class="editable-field" contenteditable="true" spellcheck="false" data-field="boxNumber">Nº DA CAIXA</div>
+            </div>
+            <div class="label-row date-row">
+              <div class="editable-field" contenteditable="true" spellcheck="false" data-field="monthYear">MÊS/ANO DO CONTEÚDO</div>
+            </div>
+          </div>
+
+          <!-- Caixa de Confirmação de Descarte / Temporalidade -->
+          <div class="disposal-box">
+            <div class="disposal-title">Temporalidade / Confirmação de Descarte</div>
+
+            <div class="disposal-option" data-option="eliminate" data-checked="false" onclick="toggleDisposal(this, 0)">
+              <span class="custom-checkbox">
+                <svg viewBox="0 0 24 24" fill="none"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              </span>
+              <span>Eliminar em</span>
+              <input
+                type="text"
+                class="disposal-date-input"
+                data-field="eliminateDate"
+                placeholder="____/____/________"
+                maxlength="10"
+                onclick="event.stopPropagation()"
+                oninput="maskDate(this); autoSaveDebounced()"
+              />
+            </div>
+
+            <div class="disposal-option" data-option="keep" data-checked="false" onclick="toggleDisposal(this, 0)">
+              <span class="custom-checkbox">
+                <svg viewBox="0 0 24 24" fill="none"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              </span>
+              <span>Não Descartar</span>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- ==================== ETIQUETA 2 (MODO DUPLO) ==================== -->
+      <article class="label-card" data-label-index="1">
+        <span class="label-badge no-print">Etiqueta 2 · 13,5 × 19 cm</span>
+
+        <!-- Cabeçalho da Etiqueta -->
+        <div class="label-header-box">
+          <div class="inst-title editable-field" contenteditable="true" spellcheck="false" data-field="instTitle">
+            COMPLEXO PEDIÁTRICO ARLINDA MARQUES
+          </div>
+          <div class="sector-name editable-field" contenteditable="true" spellcheck="false" data-field="sector">
+            NOME DO SETOR
+          </div>
+        </div>
+
+        <!-- Corpo da Etiqueta -->
+        <div class="label-body-box">
+          <div class="content-rows">
+            <div class="label-row content-line">
+              <div class="editable-field" contenteditable="true" spellcheck="false" data-field="content1">CONTEÚDO</div>
+            </div>
+            <div class="label-row content-line">
+              <div class="editable-field" contenteditable="true" spellcheck="false" data-field="content2">CONTEÚDO</div>
+            </div>
+            <div class="label-row content-line">
+              <div class="editable-field" contenteditable="true" spellcheck="false" data-field="content3">CONTEÚDO</div>
+            </div>
+            <div class="label-row content-line">
+              <div class="editable-field" contenteditable="true" spellcheck="false" data-field="content4">CONTEÚDO</div>
+            </div>
+            <div class="label-row box-number-row">
+              <div class="editable-field" contenteditable="true" spellcheck="false" data-field="boxNumber">Nº DA CAIXA</div>
+            </div>
+            <div class="label-row date-row">
+              <div class="editable-field" contenteditable="true" spellcheck="false" data-field="monthYear">MÊS/ANO DO CONTEÚDO</div>
+            </div>
+          </div>
+
+          <!-- Caixa de Confirmação de Descarte / Temporalidade -->
+          <div class="disposal-box">
+            <div class="disposal-title">Temporalidade / Confirmação de Descarte</div>
+
+            <div class="disposal-option" data-option="eliminate" data-checked="false" onclick="toggleDisposal(this, 1)">
+              <span class="custom-checkbox">
+                <svg viewBox="0 0 24 24" fill="none"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              </span>
+              <span>Eliminar em</span>
+              <input
+                type="text"
+                class="disposal-date-input"
+                data-field="eliminateDate"
+                placeholder="____/____/________"
+                maxlength="10"
+                onclick="event.stopPropagation()"
+                oninput="maskDate(this); autoSaveDebounced()"
+              />
+            </div>
+
+            <div class="disposal-option" data-option="keep" data-checked="false" onclick="toggleDisposal(this, 1)">
+              <span class="custom-checkbox">
+                <svg viewBox="0 0 24 24" fill="none"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              </span>
+              <span>Não Descartar</span>
+            </div>
+          </div>
+        </div>
+      </article>
+
+    </div>
+  </main>
+
+  <!-- ========================================================================
+       MODAL DE CONFIRMAÇÃO: LIMPAR / NOVO
+       ======================================================================== -->
+  <div id="resetModal" class="modal-backdrop no-print" role="dialog" aria-modal="true" aria-labelledby="resetModalTitle">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4c-.77-1.33-2.69-1.33-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3z"/>
+          </svg>
+        </div>
+        <div>
+          <h2 id="resetModalTitle" class="text-base font-bold text-slate-900">
+            Restaurar etiquetas padrão?
+          </h2>
+          <p class="text-sm text-slate-600 mt-1">
+            Isso irá limpar os textos editados e desmarcar as opções de descarte em todas as etiquetas.
+          </p>
+        </div>
+      </div>
+
+      <div class="mt-6 flex items-center justify-end gap-2">
+        <button
+          onclick="closeResetModal()"
+          class="px-4 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
+        >
+          Cancelar
+        </button>
+        <button
+          onclick="confirmResetLabels()"
+          class="px-4 py-2 rounded-lg text-sm font-semibold bg-red-600 hover:bg-red-700 text-white transition-colors shadow-sm"
+        >
+          Sim, limpar tudo
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       NOTIFICAÇÃO TOAST
+       ======================================================================== -->
+  <div id="toast" class="no-print fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <div id="toastInner" class="bg-[#064e3b] text-white px-4 py-3 rounded-xl shadow-xl border border-emerald-400/30 flex items-center gap-2.5 text-sm font-semibold">
+      <svg class="w-4 h-4 text-emerald-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+      </svg>
+      <span id="toastMessage">Salvo com sucesso!</span>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       LÓGICA JAVASCRIPT
+       ======================================================================== -->
+  <script>
+    const STORAGE_KEY = 'etiqueta_arquivo_arlinda_marques_v1';
+    let currentMode = 'double';
+    let autoSaveTimer = null;
+
+    const DEFAULT_LABEL_DATA = {
+      instTitle: 'COMPLEXO PEDIÁTRICO ARLINDA MARQUES',
+      sector: 'NOME DO SETOR',
+      content1: 'CONTEÚDO',
+      content2: 'CONTEÚDO',
+      content3: 'CONTEÚDO',
+      content4: 'CONTEÚDO',
+      boxNumber: 'Nº DA CAIXA',
+      monthYear: 'MÊS/ANO DO CONTEÚDO',
+      eliminateDate: '',
+      disposal: null // 'eliminate' | 'keep' | null
+    };
+
+    /**
+     * Inicialização ao carregar a página
+     */
+    window.addEventListener('DOMContentLoaded', () => {
+      loadFromLocalStorage();
+      attachEditableListeners();
+      updatePrintPageRule();
+      fitLabels();
+      window.addEventListener('resize', fitLabels);
+      window.addEventListener('orientationchange', () => setTimeout(fitLabels, 80));
+    });
+
+    /**
+     * Escuta digitação em todos os campos contenteditable para salvamento automático
+     */
+    function attachEditableListeners() {
+      document.querySelectorAll('.editable-field').forEach(el => {
+        const defaultText = DEFAULT_LABEL_DATA[el.dataset.field] || '';
+        const normalizedDefault = defaultText.replace(/\s+/g, ' ').trim().toUpperCase();
+        const isDefaultText = () =>
+          el.innerText.replace(/\s+/g, ' ').trim().toUpperCase() === normalizedDefault;
+
+        el.title = 'Clique e comece a digitar para substituir o texto padrão';
+
+        el.addEventListener('focus', () => {
+          // Entrar no campo não apaga nada. O texto padrão só sai
+          // quando o usuário realmente começa a digitar/alterar.
+          if (!isDefaultText() && el.innerText.trim()) {
+            const selection = window.getSelection();
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            selection.removeAllRanges();
+            selection.addRange(range);
+          }
+        });
+
+        el.addEventListener('beforeinput', (event) => {
+          const isEditingAction =
+            event.inputType && event.inputType.startsWith('insert') ||
+            event.inputType === 'deleteContentBackward' ||
+            event.inputType === 'deleteContentForward';
+
+          if (isEditingAction && isDefaultText()) {
+            el.innerText = '';
+          }
+        });
+
+        el.addEventListener('input', () => {
+          autoSaveDebounced();
+        });
+
+        el.addEventListener('blur', () => {
+          // Se entrou e saiu sem alterar, o texto original continua.
+          // Se apagou intencionalmente um texto próprio, o campo fica vazio.
+          if (!el.innerText.trim() && el.dataset.clearedDefault !== 'true') {
+            // Não restaura automaticamente: evita reaparecer um campo
+            // que o usuário apagou de propósito durante a edição.
+            el.innerText = '';
+          }
+          autoSaveDebounced();
+        });
+      });
+    }
+
+    /**
+     * Mantém as duas etiquetas lado a lado em qualquer largura de tela.
+     * No celular, reduz proporcionalmente o conjunto em vez de empilhar.
+     */
+    function fitLabels() {
+      const container = document.getElementById('labelsContainer');
+      const workspace = document.querySelector('.workspace');
+      if (!container || !workspace) return;
+
+      const naturalWidth = container.offsetWidth;
+      const naturalHeight = container.offsetHeight;
+      const availableWidth = Math.max(280, workspace.clientWidth - 16);
+      const scale = Math.min(1, availableWidth / naturalWidth);
+
+      document.documentElement.style.setProperty('--escala-etiquetas', String(scale));
+      workspace.style.height = `${Math.ceil(naturalHeight * scale) + 76}px`;
+    }
+
+    /**
+     * A etiqueta sempre abre com duas unidades lado a lado.
+     * Esta função é mantida apenas para ignorar modos antigos salvos.
+     */
+    function setViewMode() {
+      currentMode = 'double';
+      updatePrintPageRule();
+      fitLabels();
+    }
+
+    /**
+     * Impressão sempre em A4 paisagem, com as duas etiquetas.
+     */
+    function updatePrintPageRule() {
+      let styleEl = document.getElementById('dynamic-page-style');
+      if (!styleEl) {
+        styleEl = document.createElement('style');
+        styleEl.id = 'dynamic-page-style';
+        document.head.appendChild(styleEl);
+      }
+      styleEl.innerHTML = `@media print { @page { size: A4 landscape; margin: 0; } }`;
+    }
+
+    /**
+     * Marca/desmarca as opções de descarte (exclusivas entre si por etiqueta)
+     */
+    function toggleDisposal(optionEl, labelIndex) {
+      const card = document.querySelector(`.label-card[data-label-index="${labelIndex}"]`);
+      if (!card) return;
+
+      const isCurrentlyChecked = optionEl.getAttribute('data-checked') === 'true';
+
+      // Desmarca todas na mesma etiqueta
+      card.querySelectorAll('.disposal-option').forEach(opt => {
+        opt.setAttribute('data-checked', 'false');
+      });
+
+      // Se não estava marcada, marca agora
+      if (!isCurrentlyChecked) {
+        optionEl.setAttribute('data-checked', 'true');
+        if (optionEl.dataset.option === 'eliminate') {
+          const dateInput = optionEl.querySelector('.disposal-date-input');
+          if (dateInput && !dateInput.value) {
+            dateInput.focus();
+          }
+        }
+      }
+
+      autoSaveDebounced();
+    }
+
+    /**
+     * Máscara simples de data DD/MM/AAAA
+     */
+    function maskDate(input) {
+      let v = input.value.replace(/\D/g, '').slice(0, 8);
+      if (v.length >= 5) {
+        v = `${v.slice(0, 2)}/${v.slice(2, 4)}/${v.slice(4)}`;
+      } else if (v.length >= 3) {
+        v = `${v.slice(0, 2)}/${v.slice(2)}`;
+      }
+      input.value = v;
+    }
+
+    /**
+     * Coleta o estado atual das duas etiquetas
+     */
+    function collectState() {
+      const cards = document.querySelectorAll('.label-card');
+      const labels = Array.from(cards).map(card => {
+        const data = {};
+        card.querySelectorAll('.editable-field').forEach(el => {
+          data[el.dataset.field] = el.innerText.trim();
+        });
+        const dateInput = card.querySelector('.disposal-date-input');
+        data.eliminateDate = dateInput ? dateInput.value : '';
+
+        const checkedOpt = card.querySelector('.disposal-option[data-checked="true"]');
+        data.disposal = checkedOpt ? checkedOpt.dataset.option : null;
+        return data;
+      });
+
+      return { mode: currentMode, labels };
+    }
+
+    /**
+     * Aplica um estado salvo na interface
+     */
+    function applyState(state) {
+      if (!state) return;
+
+      if (state.mode) {
+        setViewMode(state.mode);
+      }
+
+      if (Array.isArray(state.labels)) {
+        state.labels.forEach((labelData, idx) => {
+          const card = document.querySelector(`.label-card[data-label-index="${idx}"]`);
+          if (!card || !labelData) return;
+
+          card.querySelectorAll('.editable-field').forEach(el => {
+            const key = el.dataset.field;
+            if (labelData[key] !== undefined) {
+              el.innerText =
+                key === 'instTitle' &&
+                labelData[key].replace(/\s+/g, ' ').trim().toUpperCase() ===
+                  'COMPLEXO DE PEDIATRIA ARLINDA MARQUES'
+                  ? 'COMPLEXO PEDIÁTRICO ARLINDA MARQUES'
+                  : labelData[key];
+            }
+          });
+
+          const dateInput = card.querySelector('.disposal-date-input');
+          if (dateInput && labelData.eliminateDate !== undefined) {
+            dateInput.value = labelData.eliminateDate;
+          }
+
+          card.querySelectorAll('.disposal-option').forEach(opt => {
+            const isMatch = labelData.disposal === opt.dataset.option;
+            opt.setAttribute('data-checked', isMatch ? 'true' : 'false');
+          });
+        });
+      }
+    }
+
+    /**
+     * Salva no localStorage
+     */
+    function saveToLocalStorage(showFeedback = true) {
+      try {
+        const state = collectState();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+
+        const now = new Date();
+        const timeStr = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        const statusEl = document.getElementById('saveStatus');
+        if (statusEl) statusEl.textContent = `Salvo automaticamente às ${timeStr}`;
+
+        if (showFeedback) {
+          showToast('Salvo com sucesso no navegador!');
+        }
+      } catch (err) {
+        console.error('Erro ao salvar no localStorage:', err);
+        if (showFeedback) {
+          showToast('Não foi possível salvar no navegador.');
+        }
+      }
+    }
+
+    function autoSaveDebounced() {
+      clearTimeout(autoSaveTimer);
+      autoSaveTimer = setTimeout(() => {
+        saveToLocalStorage(false);
+      }, 450);
+    }
+
+    /**
+     * Carrega dados salvos anteriormente
+     */
+    function loadFromLocalStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          applyState(parsed);
+        }
+      } catch (err) {
+        console.warn('Erro ao carregar dados salvos:', err);
+      }
+    }
+
+    /**
+     * Dispara a impressão do navegador
+     */
+    function printLabels() {
+      saveToLocalStorage(false);
+      window.print();
+    }
+
+    /**
+     * Exporta diretamente para PDF usando html2pdf.js
+     */
+    async function exportToPDF() {
+      saveToLocalStorage(false);
+      showToast('Gerando PDF em uma folha A4 horizontal...');
+
+      const container = document.getElementById('labelsContainer');
+      const previousScrollX = window.scrollX;
+      const previousScrollY = window.scrollY;
+
+      document.body.classList.add('exporting-pdf');
+      window.scrollTo(0, 0);
+
+      // Aguarda o navegador aplicar o tamanho real antes da captura.
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+      const opt = {
+        // A4 paisagem: 297 x 210 mm.
+        // Etiquetas: 276 x 190 mm. Sobram 10,5 mm de cada lado
+        // e 10 mm em cima/embaixo, ocupando a folha inteira.
+        margin: [10, 10.5, 10, 10.5],
+        filename: 'Etiquetas_Arquivo_Arlinda_Marques_A4_Horizontal.pdf',
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: '#ffffff',
+          width: container.scrollWidth,
+          height: container.scrollHeight,
+          windowWidth: container.scrollWidth,
+          windowHeight: container.scrollHeight,
+          scrollX: 0,
+          scrollY: 0
+        },
+        jsPDF: {
+          unit: 'mm',
+          format: 'a4',
+          orientation: 'landscape',
+          compress: true
+        },
+        pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+      };
+
+      try {
+        await html2pdf().set(opt).from(container).save();
+        showToast('PDF criado em uma folha A4 horizontal!');
+      } catch (err) {
+        console.error('Erro ao gerar PDF:', err);
+        showToast('Erro ao gerar o PDF.');
+      } finally {
+        document.body.classList.remove('exporting-pdf');
+        fitLabels();
+        window.scrollTo(previousScrollX, previousScrollY);
+      }
+    }
+
+    /**
+     * Modal de Limpar / Novo
+     */
+    function openResetModal() {
+      document.getElementById('resetModal').classList.add('open');
+    }
+
+    function closeResetModal() {
+      document.getElementById('resetModal').classList.remove('open');
+    }
+
+    function confirmResetLabels() {
+      applyState({
+        mode: currentMode,
+        labels: [{ ...DEFAULT_LABEL_DATA }, { ...DEFAULT_LABEL_DATA }]
+      });
+      localStorage.removeItem(STORAGE_KEY);
+      document.getElementById('saveStatus').textContent = 'Campos restaurados';
+      closeResetModal();
+      showToast('Etiquetas restauradas para o padrão!');
+    }
+
+    /**
+     * Exibe toast de feedback visual
+     */
+    let toastTimer = null;
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      const msgEl = document.getElementById('toastMessage');
+      msgEl.textContent = message;
+
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0');
+        toast.classList.remove('translate-y-0', 'opacity-100');
+      }, 2800);
+    }
+  </script>
+</body>
+</html>
