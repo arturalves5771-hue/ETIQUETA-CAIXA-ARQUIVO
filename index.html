@@ -105,8 +105,8 @@
       display: flex;
       flex-direction: column;
       justify-content: flex-start;
-      min-height: 4.4cm;
-      margin-bottom: 0.25cm;
+      min-height: 3.52cm; /* Reduz em 20% o cabeçalho inteiro, aproximando o setor do conteúdo */
+      margin-bottom: 0.18cm;
     }
 
     .label-body-box {
@@ -1027,7 +1027,9 @@
     }
 
     /**
-     * Exporta diretamente para PDF usando html2pdf.js
+     * Exporta as duas etiquetas como uma única imagem posicionada
+     * diretamente em uma página A4. Não usa o paginador do html2pdf,
+     * que estava criando uma segunda página em branco.
      */
     async function exportToPDF() {
       saveToLocalStorage(false);
@@ -1040,43 +1042,52 @@
       document.body.classList.add('exporting-pdf');
       window.scrollTo(0, 0);
 
-      // Aguarda o navegador aplicar o tamanho real antes da captura.
-      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-
       try {
-        // Aguarda também as fontes para evitar capturas com texto refluído.
         if (document.fonts && document.fonts.ready) {
           await document.fonts.ready;
         }
 
-        // Captura somente o conjunto das etiquetas, sem impor dimensões
-        // calculadas em pixels que podem provocar cortes ou páginas extras.
-        const opt = {
-          // Área útil A4 paisagem: 276 x 190 mm, centralizada na folha.
-          margin: [10, 10.5, 10, 10.5],
-          filename: 'Etiquetas_Arquivo_Arlinda_Marques_A4_Horizontal.pdf',
-          image: { type: 'png' },
-          html2canvas: {
-            scale: 2,
-            useCORS: true,
-            backgroundColor: '#ffffff',
-            scrollX: 0,
-            scrollY: 0,
-            logging: false
-          },
-          jsPDF: {
-            unit: 'mm',
-            format: 'a4',
-            orientation: 'landscape',
-            compress: true
-          },
-          // Evita o modo "avoid-all", que pode deslocar o conteúdo inteiro
-          // ou criar páginas adicionais ao tentar manter cada bloco unido.
-          pagebreak: { mode: ['css'] }
-        };
+        await new Promise(resolve =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve))
+        );
 
-        await html2pdf().set(opt).from(container).save();
-        showToast('PDF criado em uma folha A4 horizontal!');
+        // Captura em alta resolução, preservando o tamanho real do conjunto.
+        const canvas = await html2canvas(container, {
+          scale: 3,
+          useCORS: true,
+          backgroundColor: '#ffffff',
+          scrollX: 0,
+          scrollY: 0,
+          logging: false
+        });
+
+        // Uma única página A4 paisagem: 297 x 210 mm.
+        // As etiquetas ocupam 276 x 190 mm, centralizadas na folha.
+        const JsPDF = window.jspdf && window.jspdf.jsPDF;
+        if (!JsPDF) {
+          throw new Error('Biblioteca jsPDF não foi carregada.');
+        }
+
+        const pdf = new JsPDF({
+          orientation: 'landscape',
+          unit: 'mm',
+          format: 'a4',
+          compress: true
+        });
+
+        pdf.addImage(
+          canvas.toDataURL('image/png'),
+          'PNG',
+          10.5,
+          10,
+          276,
+          190,
+          undefined,
+          'FAST'
+        );
+
+        pdf.save('Etiquetas_Arquivo_Arlinda_Marques_A4_Horizontal.pdf');
+        showToast('PDF criado em uma única folha A4!');
       } catch (err) {
         console.error('Erro ao gerar PDF:', err);
         showToast('Erro ao gerar o PDF. Tente novamente.');
