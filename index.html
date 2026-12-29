@@ -17,6 +17,8 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <!-- jsPDF separado: usado diretamente na exportação de uma única página -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- html2canvas explícito: dependência direta da captura das etiquetas -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
   <style>
     /* ==========================================================================
@@ -102,12 +104,12 @@
     /* Moldura interna dividida (cabeçalho e corpo) */
     .label-header-box {
       border: 2.5px solid var(--border-ink);
-      padding: 0.18cm 0.3cm 0.4cm;
+      padding: 0.18cm 0.3cm 0.12cm;
       text-align: center;
       display: flex;
       flex-direction: column;
       justify-content: flex-start;
-      min-height: 3.52cm; /* Reduz em 20% o cabeçalho inteiro, aproximando o setor do conteúdo */
+      min-height: 3.52cm;
       margin-bottom: 0.18cm;
     }
 
@@ -129,12 +131,12 @@
       color: var(--inst-dark);
       line-height: 1.18;
       margin-top: -0.04cm;
-      margin-bottom: 0.18cm;
+      margin-bottom: 0.32cm;
     }
 
     /* Destaque principal: NOME DO SETOR */
     .sector-name {
-      flex: 0.8; /* Ocupa 20% menos da altura flexível disponível */
+      flex: 1; /* Centraliza o nome no espaço restante do cabeçalho */
       min-height: 1.32cm; /* Redução de 20% na altura mínima do campo */
       display: flex;
       align-items: center;
@@ -1035,39 +1037,56 @@
      */
     async function exportToPDF() {
       saveToLocalStorage(false);
-      showToast('Gerando PDF em uma folha A4 horizontal...');
 
       const container = document.getElementById('labelsContainer');
+      if (!container) {
+        showToast('Não foi possível localizar as etiquetas.');
+        return;
+      }
+
       const previousScrollX = window.scrollX;
       const previousScrollY = window.scrollY;
+      const button = document.querySelector('button[onclick="exportToPDF()"]');
 
       document.body.classList.add('exporting-pdf');
-      window.scrollTo(0, 0);
+      if (button) {
+        button.disabled = true;
+        button.dataset.originalText = button.innerHTML;
+        button.innerHTML = 'Preparando PDF...';
+        button.classList.add('opacity-70', 'cursor-wait');
+      }
+      showToast('Preparando as duas etiquetas em uma página A4...');
 
       try {
+        // Verifica explicitamente as bibliotecas antes de iniciar a captura.
+        const capture = window.html2canvas;
+        const JsPDF = window.jspdf && window.jspdf.jsPDF;
+        if (typeof capture !== 'function') {
+          throw new Error('A biblioteca de captura html2canvas não foi carregada.');
+        }
+        if (typeof JsPDF !== 'function') {
+          throw new Error('A biblioteca jsPDF não foi carregada.');
+        }
+
         if (document.fonts && document.fonts.ready) {
           await document.fonts.ready;
         }
-
         await new Promise(resolve =>
           requestAnimationFrame(() => requestAnimationFrame(resolve))
         );
 
-        // Captura em alta resolução, preservando o tamanho real do conjunto.
-        const canvas = await html2canvas(container, {
-          scale: 3,
-          useCORS: true,
+        const canvas = await capture(container, {
+          scale: 2,
           backgroundColor: '#ffffff',
+          useCORS: true,
+          allowTaint: false,
+          logging: false,
           scrollX: 0,
-          scrollY: 0,
-          logging: false
+          scrollY: 0
         });
 
-        // Uma única página A4 paisagem: 297 x 210 mm.
-        // As etiquetas ocupam 276 x 190 mm, centralizadas na folha.
-        const JsPDF = window.jspdf && window.jspdf.jsPDF;
-        if (!JsPDF) {
-          throw new Error('Biblioteca jsPDF não foi carregada.');
+        if (!canvas.width || !canvas.height) {
+          throw new Error('A captura das etiquetas ficou vazia.');
         }
 
         const pdf = new JsPDF({
@@ -1077,24 +1096,34 @@
           compress: true
         });
 
-        pdf.addImage(
-          canvas.toDataURL('image/png'),
-          'PNG',
-          10.5,
-          10,
-          276,
-          190,
-          undefined,
-          'FAST'
-        );
+        // Ajuste proporcional dentro da área útil, sem deformar nem criar
+        // uma segunda página. Centraliza o conjunto na folha A4.
+        const pageWidth = 297;
+        const pageHeight = 210;
+        const margin = 10;
+        const maxWidth = pageWidth - margin * 2;
+        const maxHeight = pageHeight - margin * 2;
+        const ratio = Math.min(maxWidth / canvas.width, maxHeight / canvas.height);
+        const width = canvas.width * ratio;
+        const height = canvas.height * ratio;
+        const x = (pageWidth - width) / 2;
+        const y = (pageHeight - height) / 2;
 
+        pdf.addImage(canvas.toDataURL('image/png'), 'PNG', x, y, width, height, undefined, 'FAST');
         pdf.save('Etiquetas_Arquivo_Arlinda_Marques_A4_Horizontal.pdf');
-        showToast('PDF criado em uma única folha A4!');
+        showToast('PDF criado com sucesso em uma única página!');
       } catch (err) {
         console.error('Erro ao gerar PDF:', err);
-        showToast('Erro ao gerar o PDF. Tente novamente.');
+        showToast(err && err.message
+          ? 'Falha no PDF: ' + err.message
+          : 'Não foi possível criar o PDF. Verifique sua conexão e tente novamente.');
       } finally {
         document.body.classList.remove('exporting-pdf');
+        if (button) {
+          button.disabled = false;
+          if (button.dataset.originalText) button.innerHTML = button.dataset.originalText;
+          button.classList.remove('opacity-70', 'cursor-wait');
+        }
         fitLabels();
         window.scrollTo(previousScrollX, previousScrollY);
       }
